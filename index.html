@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Gig Log">
+<meta name="theme-color" content="#111111">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<title>Gig Log</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a working money tool, calm and exact, used one-handed in a parking lot after a show.
+   IDEA: a trip odometer and tally counter: running totals read like a dashboard readout.
+   PICTURE: the readout strip of this year's totals over the log itself; the tool is the picture.
+   COLOUR and TYPE: aluminium ground, black ink, one orange pointer for actions; Geist throughout.
+   LAYOUT: one calm column on a phone, readout then log button then gig list then export. */
+:root{color-scheme:light dark;--bg:#e9eaec;--card:#fff;--ink:#111;--mute:#5d6168;--line:#cfd2d6;--acc:#ff4f00;--accInk:#fff}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#141517;--card:#1e2023;--ink:#eceef0;--mute:#9aa0a8;--line:#2e3135}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#141517;--card:#1e2023;--ink:#eceef0;--mute:#9aa0a8;--line:#2e3135}
+:root[data-theme=light]{color-scheme:light}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Geist,system-ui,-apple-system,sans-serif;overflow-x:clip}
+main{max-width:720px;margin:0 auto;padding:calc(16px + env(safe-area-inset-top)) max(4vw,14px,env(safe-area-inset-right)) calc(80px + env(safe-area-inset-bottom)) max(4vw,14px,env(safe-area-inset-left))}
+.trip{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;align-items:center;margin-top:12px}
+.trip b{font-size:28px;font-variant-numeric:tabular-nums}
+.trip .live{color:var(--acc)}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+h1{font-size:34px;line-height:1.05;margin:8px 0;font-weight:600;letter-spacing:-.02em}
+h2{font-size:20px;margin:28px 0 10px;font-weight:600}
+select,input,textarea,button{font:inherit;font-size:16px;color:inherit}
+input,select,textarea{width:100%;min-height:44px;padding:9px 11px;border:1px solid var(--line);border-radius:10px;background:var(--card)}
+textarea{min-height:70px;resize:vertical}
+input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible{outline:3px solid var(--acc);outline-offset:1px}
+button{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);padding:0 16px;cursor:pointer;font-weight:500}
+.primary{background:var(--acc);color:var(--accInk);border-color:var(--acc)}
+.ghost{background:transparent}
+.danger{color:#c8321e}
+.read{background:#111;color:#f3f3f3;border-radius:16px;padding:18px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 18px;margin-top:8px}
+:root[data-theme=dark] .read,.read{--rl:#9aa0a8}
+.read .big{grid-column:1/-1;border-bottom:1px solid #333;padding-bottom:12px}
+.read b{display:block;font-size:24px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.read .big b{font-size:clamp(34px,10vw,48px);line-height:1.05;color:#fff}
+.read span{font-size:13px;color:var(--rl)}
+.read .acc b{color:var(--acc)}
+.cta{width:100%;margin:16px 0 0;min-height:56px;font-size:18px}
+.note{font-size:13px;color:var(--mute);margin:8px 0}
+.list{display:grid;gap:8px}
+.gig{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;text-align:left;width:100%;font-weight:400}
+.gig .t{font-weight:600}
+.gig .m{font-size:13px;color:var(--mute)}
+.gig .amt{text-align:right;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.pend{color:var(--acc);font-size:13px;font-weight:500}
+.empty{background:var(--card);border:1px dashed var(--line);border-radius:12px;padding:20px;color:var(--mute)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.search{flex:1 1 200px}
+dialog{border:0;padding:0;width:min(640px,100vw);max-width:100vw;max-height:100dvh;margin:auto auto 0;border-radius:18px 18px 0 0;background:var(--bg);color:var(--ink)}
+@media(min-width:700px){dialog{margin:auto;border-radius:18px}}
+dialog::backdrop{background:#0008}
+form{padding:16px 16px calc(16px + env(safe-area-inset-bottom))}
+fieldset{border:0;padding:0;margin:0 0 14px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+legend{font-weight:600;margin-bottom:8px;font-size:15px}
+label{display:grid;gap:4px;font-size:13px;color:var(--mute)}
+label.full{grid-column:1/-1}
+label.chk{display:flex;align-items:center;gap:10px;font-size:15px;color:var(--ink);min-height:44px}
+label.chk input{width:22px;min-height:22px;height:22px;accent-color:var(--acc)}
+.sheethead{display:flex;justify-content:space-between;align-items:center;position:sticky;top:0;background:var(--bg);padding:12px 16px;border-bottom:1px solid var(--line);z-index:2}
+.sheethead h3{margin:0;font-size:18px}
+.calc{grid-column:1/-1;font-size:14px;color:var(--mute)}
+.calc b{color:var(--ink);font-variant-numeric:tabular-nums}
+.foot{display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap;margin-top:8px}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#111;color:#fff;border-radius:12px;padding:10px 14px;display:none;gap:12px;align-items:center;z-index:9;max-width:92vw}
+.toast button{background:transparent;color:var(--acc);border:0;min-height:36px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px}
+.imp{width:100%;border-collapse:collapse;font-size:14px;margin-top:10px}
+.imp td,.imp th{padding:8px 6px;border-top:1px solid var(--line);text-align:left;vertical-align:top}
+.imp td.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.imp input{width:22px;min-height:22px;height:22px;accent-color:var(--acc)}
+.cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}
+.file{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 16px;border-radius:10px;background:var(--acc);color:var(--accInk);font-weight:500;cursor:pointer}
+.file input{position:absolute;opacity:0;width:1px;height:1px}
+details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:500}
+textarea.csv{font:13px/1.4 ui-monospace,monospace;min-height:120px}
+@media(prefers-reduced-motion:no-preference){.read b{transition:color .3s}}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <h1>Gig log</h1>
+  <label style="width:120px">Tax year<select id="year"></select></label>
+</header>
+<p class="note" id="status">Loading your gigs…</p>
+
+<section class="read" aria-label="Totals for the year">
+  <div class="big"><span>Total gig income (pay + tips)</span><b id="tIncome">$0.00</b></div>
+  <div><span>Pay</span><b id="tPay">$0.00</b></div>
+  <div><span>Tips</span><b id="tTips">$0.00</b></div>
+  <div><span>Business miles</span><b id="tMiles">0</b></div>
+  <div class="acc"><span>Mileage deduction</span><b id="tMileDed">$0.00</b></div>
+  <div><span>Parking and tolls</span><b id="tExp">$0.00</b></div>
+  <div><span>Income minus deductions</span><b id="tNet">$0.00</b></div>
+</section>
+<p class="note" id="rateNote"></p>
+
+<button class="primary cta" id="newBtn" type="button">Log a gig</button>
+<div class="card trip" id="tripCard">
+  <div><span class="note" style="margin:0">GPS drive tracker</span><br><b id="tripMi">0.0 mi</b> <span class="note" id="tripState">Not tracking</span></div>
+  <button type="button" id="tripBtn" class="primary">Start drive</button>
+  <p class="note" style="grid-column:1/-1;margin:0" id="tripHelp">Tap Start when you leave and Stop when you arrive. Keep Gig Log open on screen while you drive: iPhone pauses GPS when the app is closed or the screen locks. The miles go onto that day's gig.</p>
+</div>
+
+<h2>Gigs</h2>
+<div class="row" style="margin-bottom:10px">
+  <input class="search" id="q" type="search" placeholder="Search location or gig type" aria-label="Search gigs">
+</div>
+<div class="list" id="list"></div>
+
+<h2>Import mileage</h2>
+<div class="card">
+  <p style="margin-top:0">Got a mileage file from Stride, MileIQ, Everlance or another tracking app? Export it as CSV, then pick it here. Business trips are added up by day and put on that day's gig.</p>
+  <label class="file">Choose mileage file<input type="file" id="impFile" accept=".csv,text/csv,text/plain"></label>
+  <div id="impBox" hidden>
+    <p class="note" id="impInfo"></p>
+    <div class="cols">
+      <label>Date column<select id="cDate"></select></label>
+      <label>Miles column<select id="cMiles"></select></label>
+      <label>Business or personal column<select id="cCat"></select></label>
+      <label>Destination column<select id="cDest"></select></label>
+    </div>
+    <div class="scroll"><table class="imp"><thead><tr><th></th><th>Day</th><th>Miles</th><th>Goes to</th></tr></thead><tbody id="impRows"></tbody></table></div>
+    <div class="row" style="margin-top:10px"><button class="primary" type="button" id="impApply">Apply checked days</button><button type="button" id="impCancel">Cancel</button></div>
+    <p class="note">Checked days that have a gig get their miles replaced with the imported total. Days with no gig are unchecked; check one to add it as a mileage-only entry. Personal trips are left out.</p>
+  </div>
+</div>
+
+<h2>Backup</h2>
+<div class="card">
+  <p style="margin-top:0">Your gigs are stored only on this iPhone. Save a backup now and then (to Files, iCloud Drive or email) so a lost phone doesn't lose your tax records.</p>
+  <div class="row"><button class="primary" id="bkSave" type="button">Save backup</button><label class="file" style="background:var(--card);color:var(--ink);border:1px solid var(--line)">Restore backup<input type="file" id="bkLoad" accept=".json,application/json"></label></div>
+  <p class="note" id="bkNote"></p>
+</div>
+
+<h2>Tax time</h2>
+<div class="card">
+  <p style="margin-top:0">Export every gig for the selected year as a spreadsheet file (CSV) for your tax preparer, Excel or Numbers.</p>
+  <div class="row">
+    <button class="primary" id="dlBtn" type="button">Download CSV</button>
+    <button id="copyBtn" type="button">Copy CSV</button>
+  </div>
+  <textarea class="csv" id="csvOut" readonly hidden aria-label="CSV text"></textarea>
+  <details style="margin-top:8px">
+    <summary>Mileage rates</summary>
+    <p class="note">IRS business standard mileage rate: 70¢ for 2025 and 72.5¢ for 2026. Add a new year's rate when the IRS announces it (usually in December).</p>
+    <div class="row"><input id="rYear" type="number" inputmode="numeric" placeholder="Year" style="width:100px"><input id="rVal" type="number" step="0.001" inputmode="decimal" placeholder="Dollars per mile, e.g. 0.725" style="flex:1 1 160px"><button id="rSave" type="button">Save rate</button></div>
+    <p class="note" id="rList"></p>
+  </details>
+</div>
+<p class="note">Parking and tolls for business trips are deductible on top of the standard mileage rate. All tips, cash included, count as self-employment income. This app keeps records; it is not tax advice.</p>
+</main>
+
+<dialog id="sheet" aria-labelledby="sheetTitle">
+  <div class="sheethead"><h3 id="sheetTitle">Log a gig</h3><button type="button" class="ghost" id="closeBtn">Close</button></div>
+  <form id="f" autocomplete="off">
+    <fieldset><legend>The gig</legend>
+      <label>Date<input name="date" type="date" required></label>
+      <label>Gig type<input name="type" list="types" placeholder="Wedding, bar set…"></label>
+      <label class="full" id="locLabel">Location<select id="locSel" hidden aria-label="Location"></select><input name="location" list="venues" placeholder="Venue name or address"></label>
+      <p class="calc" id="locHint" style="margin:0"></p>
+    </fieldset>
+    <fieldset><legend>Mileage</legend>
+      <label>Miles one way<input name="miles" type="number" step="0.1" min="0" inputmode="decimal" placeholder="0"></label>
+      <label class="chk" style="align-self:end"><input name="round" type="checkbox" checked> Round trip</label>
+      <p class="calc" id="mileCalc"></p>
+    </fieldset>
+    <fieldset><legend>Money in</legend>
+      <label>Pay<input name="pay" type="number" step="0.01" min="0" inputmode="decimal" placeholder="0.00"></label>
+      <label>Tips<input name="tipsCash" type="number" step="0.01" min="0" inputmode="decimal" placeholder="0.00"></label>
+    </fieldset>
+    <fieldset><legend>Money out</legend>
+      <label class="full">Parking and tolls<input name="parking" type="number" step="0.01" min="0" inputmode="decimal" placeholder="0.00"></label>
+      <p class="calc" id="moneyCalc"></p>
+    </fieldset>
+    <div class="foot">
+      <button type="button" class="ghost danger" id="delBtn" hidden>Delete gig</button>
+      <span id="confirmDel" hidden class="row"><span>Delete for good?</span><button type="button" class="danger" id="delYes">Delete</button><button type="button" id="delNo">Keep</button></span>
+      <button class="primary" type="submit" style="margin-left:auto;min-width:140px">Save gig</button>
+    </div>
+  </form>
+</dialog>
+<datalist id="venues"></datalist>
+<datalist id="types"><option value="Wedding"><option value="Private party"><option value="Bar or restaurant"><option value="Corporate event"><option value="Festival"><option value="Church"><option value="Session"><option value="Lesson"></datalist>
+<div class="toast" id="toast" role="status"><span id="toastMsg"></span><button type="button" id="undoBtn" hidden>Undo</button></div>
+
+<script>
+{
+const DEFAULT_RATES={2024:0.67,2025:0.70,2026:0.725};
+const $=s=>document.querySelector(s);
+const money=n=>(n<0?'-':'')+'$'+Math.abs(n).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+const num=v=>{const n=parseFloat(v);return isFinite(n)?n:0};
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const fmtDate=s=>{const [y,m,d]=String(s).split('-').map(Number);if(!y)return s;return new Date(y,m-1,d).toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'})};
+
+let gigs=[],rates={...DEFAULT_RATES},editing=null,lastDeleted=null,local=false;
+const yearSel=$('#year');
+
+function rateFor(y){return rates[y]??rates[Math.max(...Object.keys(rates).map(Number).filter(k=>k<=y))]??0.725}
+function milesOf(g){
+  const o=num(g.odoEnd)-num(g.odoStart);
+  if(num(g.odoStart)>0&&o>0)return o;
+  return num(g.miles)*(g.round?2:1);
+}
+function calc(g){
+  const y=Number(String(g.date).slice(0,4));const rate=rateFor(y);const mi=milesOf(g);
+  const tips=num(g.tipsCash)+num(g.tipsElec);const income=num(g.pay)+tips;
+  const mileDed=mi*rate;const exp=num(g.parking);
+  return {y,rate,mi,tips,income,mileDed,exp};
+}
+
+function years(){
+  const s=new Set(gigs.map(g=>String(g.date).slice(0,4)).filter(Boolean));s.add(String(new Date().getFullYear()));
+  return [...s].sort().reverse();
+}
+function fillYears(){
+  const cur=yearSel.value||String(new Date().getFullYear());
+  yearSel.innerHTML=years().map(y=>`<option${y===cur?' selected':''}>${esc(y)}</option>`).join('');
+}
+function yearGigs(){return gigs.filter(g=>String(g.date).startsWith(yearSel.value)).sort((a,b)=>(b.date+(b.start||'')).localeCompare(a.date+(a.start||'')))}
+
+function render(){
+  fillYears();
+  const ys=yearGigs();let T={pay:0,tips:0,mi:0,ded:0,exp:0};
+  ys.forEach(g=>{const c=calc(g);T.pay+=num(g.pay);T.tips+=c.tips;T.mi+=c.mi;T.ded+=c.mileDed;T.exp+=c.exp});
+  $('#tIncome').textContent=money(T.pay+T.tips);$('#tPay').textContent=money(T.pay);$('#tTips').textContent=money(T.tips);
+  $('#tMiles').textContent=T.mi.toLocaleString('en-US',{maximumFractionDigits:1});$('#tMileDed').textContent=money(T.ded);
+  $('#tExp').textContent=money(T.exp);$('#tNet').textContent=money(T.pay+T.tips-T.ded-T.exp);
+  const y=Number(yearSel.value);$('#rateNote').textContent=`${ys.length} gig${ys.length===1?'':'s'} in ${y}. Mileage at ${(rateFor(y)*100).toFixed(1)}¢ a mile${rates[y]==null?' (no '+y+' rate saved yet, using the latest one)':''}.`;
+  const q=$('#q').value.trim().toLowerCase();
+  const shown=ys.filter(g=>(!q||[g.location,g.venue,g.type].join(' ').toLowerCase().includes(q)));
+  $('#list').innerHTML=shown.length?shown.map(g=>{const c=calc(g);return `<button type="button" class="gig" data-id="${esc(g.id)}">
+    <span class="t">${esc(g.location||g.venue||'Untitled gig')}</span><span class="amt">${money(c.income)}</span>
+    <span class="m">${esc(fmtDate(g.date))}${g.type?' · '+esc(g.type):''}${c.mi?' · '+esc(c.mi.toFixed(1))+' mi':''}</span>
+    <span class="m" style="text-align:right">${num(g.parking)?'Parking '+esc(money(num(g.parking))):''}</span></button>`}).join('')
+    :`<div class="empty">${ys.length?'No gigs match.':'No gigs logged for '+esc(yearSel.value)+' yet. Tap “Log a gig” after your next one.'}</div>`;
+  $('#venues').innerHTML=topLocs().map(v=>`<option value="${esc(v)}">`).join('');
+  $('#rList').textContent='Saved: '+Object.keys(rates).sort().map(k=>k+' = '+(rates[k]*100).toFixed(1)+'¢').join(', ');
+}
+
+/* ---------- form ---------- */
+const f=$('#f'),sheet=$('#sheet');
+function formData(){
+  const o={};for(const el of f.elements){if(!el.name)continue;o[el.name]=el.type==='checkbox'?el.checked:el.value.trim()}return o;
+}
+function updateCalc(){
+  const g=formData();const c=calc(g);
+  $('#mileCalc').innerHTML=`Business miles <b>${esc(c.mi.toFixed(1))}</b> · deduction <b>${esc(money(c.mileDed))}</b> at ${esc((c.rate*100).toFixed(1))}¢`;
+  $('#moneyCalc').innerHTML=`Income <b>${esc(money(c.income))}</b> · parking and tolls <b>${esc(money(c.exp))}</b>`;
+}
+function openSheet(g){
+  editing=g?.id||null;f.reset();
+  const d=g||{date:today(),round:true};
+  for(const el of f.elements){if(!el.name||!(el.name in d))continue;if(el.type==='checkbox')el.checked=!!d[el.name];else el.value=d[el.name]??''}
+  $('#sheetTitle').textContent=g?'Edit gig':'Log a gig';$('#delBtn').hidden=!g;$('#confirmDel').hidden=true;
+  if(!g){const pend=trips.filter(t=>t.date===f.date.value);if(pend.length){f.miles.value=pend.reduce((s,t)=>s+t.mi,0).toFixed(1);f.round.checked=false;toast('Miles filled from your GPS drives today')}}
+  setupLoc(g?(g.location||''):'');
+  updateCalc();if(sheet.showModal)sheet.showModal();else sheet.setAttribute('open','');
+}
+function closeSheet(){if(sheet.close)sheet.close();else sheet.removeAttribute('open');if(location.hash==='#new')history.replaceState(null,'',location.pathname+location.search)}
+f.addEventListener('input',updateCalc);
+/* location: free text at first; after a month of gigs, a dropdown of your most used locations */
+function topLocs(){const n=new Map();gigs.forEach(g=>{const l=String(g.location||'').trim();if(l)n.set(l,(n.get(l)||0)+1)});return [...n.entries()].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0])).map(e=>e[0])}
+function dropdownOn(){const ds=gigs.map(g=>g.date).filter(Boolean).sort();if(!ds.length||topLocs().length<2)return false;const [y,m,d]=ds[0].split('-').map(Number);return (Date.now()-new Date(y,m-1,d).getTime())/864e5>=30}
+const locSel=$('#locSel');
+function setupLoc(cur){
+  const on=dropdownOn();locSel.hidden=!on;$('#locHint').textContent=on?'':'After a month of gigs, this becomes a list of your most-used locations.';
+  if(!on){f.location.hidden=false;f.location.value=cur||'';return}
+  const L=topLocs().slice(0,25);if(cur&&!L.includes(cur))L.push(cur);
+  locSel.innerHTML='<option value="">Choose a location</option>'+L.map(l=>`<option value="${esc(l)}">${esc(l)}</option>`).join('')+'<option value="__new">New location…</option>';
+  locSel.value=cur||'';f.location.value=cur||'';f.location.hidden=true;
+}
+locSel.addEventListener('change',()=>{
+  if(locSel.value==='__new'){f.location.value='';f.location.hidden=false;f.location.focus();return}
+  f.location.hidden=true;f.location.value=locSel.value;fillFromLast();
+});
+function fillFromLast(){
+  if(editing)return;const v=f.location.value.trim();if(!v)return;const prev=[...gigs].sort((a,b)=>b.date.localeCompare(a.date)).find(g=>g.location===v);
+  if(prev){if(!f.miles.value)f.miles.value=prev.miles||'';f.round.checked=!!prev.round;if(!f.type.value)f.type.value=prev.type||'';updateCalc();toast('Filled miles from your last gig here')}
+}
+f.location.addEventListener('change',fillFromLast);
+f.addEventListener('submit',async e=>{
+  e.preventDefault();if(!f.location.value.trim()){toast('Add a location for this gig');(locSel.hidden||!f.location.hidden?f.location:locSel).focus();return}const old=gigs.find(x=>x.id===editing);const g={...(old||{}),...formData()};if(old&&old.mileSrc&&(g.miles!==old.miles||g.round!==old.round||g.odoStart!==old.odoStart||g.odoEnd!==old.odoEnd))delete g.mileSrc;g.id=editing||('g'+Date.now().toString(36)+Math.random().toString(36).slice(2,6));
+  g.savedAt=new Date().toISOString();
+  if(!old){const pend=trips.filter(t=>t.date===g.date);if(pend.length&&Math.abs(num(g.miles)-pend.reduce((s,t)=>s+t.mi,0))<0.06&&!g.round){g.mileSrc='GPS drive tracker';trips=trips.filter(t=>t.date!==g.date)}}
+  const i=gigs.findIndex(x=>x.id===g.id);if(i>=0)gigs[i]=g;else gigs.push(g);
+  if(String(g.date).slice(0,4)!==yearSel.value)yearSel.value=String(g.date).slice(0,4);
+  closeSheet();render();
+  try{await saveGig(g);toast('Saved')}catch(err){toast('Could not save: '+(err?.message||err))}
+});
+$('#closeBtn').onclick=closeSheet;
+$('#delBtn').onclick=()=>{$('#confirmDel').hidden=false;$('#delBtn').hidden=true};
+$('#delNo').onclick=()=>{$('#confirmDel').hidden=true;$('#delBtn').hidden=false};
+$('#delYes').onclick=async()=>{
+  const g=gigs.find(x=>x.id===editing);if(!g)return;lastDeleted=g;gigs=gigs.filter(x=>x!==g);closeSheet();render();
+  try{await removeGig(g.id);toast('Gig deleted',true)}catch(err){toast('Could not delete: '+(err?.message||err))}
+};
+$('#undoBtn').onclick=async()=>{if(!lastDeleted)return;const g=lastDeleted;lastDeleted=null;gigs.push(g);render();await saveGig(g);toast('Restored')};
+$('#list').addEventListener('click',e=>{const b=e.target.closest('.gig');if(b)openSheet(gigs.find(g=>g.id===b.dataset.id))});
+$('#newBtn').onclick=()=>openSheet();
+yearSel.onchange=render;$('#q').oninput=render;
+
+let tt;function toast(m,undo){$('#toastMsg').textContent=m;$('#undoBtn').hidden=!undo;$('#toast').style.display='flex';clearTimeout(tt);tt=setTimeout(()=>$('#toast').style.display='none',undo?6000:2500)}
+
+/* ---------- CSV ---------- */
+const COLS=[['Date',g=>g.date],['Location',g=>g.location||g.venue||''],['Gig type',g=>g.type],
+ ['Pay',g=>num(g.pay).toFixed(2)],['Tips',g=>calc(g).tips.toFixed(2)],['Total income',g=>calc(g).income.toFixed(2)],
+ ['Business miles',g=>calc(g).mi.toFixed(1)],['Mileage rate',g=>calc(g).rate.toFixed(3)],['Mileage deduction',g=>calc(g).mileDed.toFixed(2)],
+ ['Parking & tolls',g=>num(g.parking).toFixed(2)],['Mileage source',g=>g.mileSrc||'']];
+function csv(){
+  const q=v=>{v=String(v??'');if(/^[=+\-@]/.test(v)&&isNaN(Number(v)))v="'"+v;return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+  const rows=[...yearGigs()].reverse();
+  return [COLS.map(c=>c[0]),...rows.map(g=>COLS.map(c=>c[1](g)))].map(r=>r.map(q).join(',')).join('\r\n');
+}
+$('#dlBtn').onclick=async()=>{
+  const data=csv(),name=`gig-log-${yearSel.value}.csv`;
+  if(await saveFile(name,data,'text/csv'))return;
+  $('#csvOut').hidden=false;$('#csvOut').value=data;toast('Could not save the file. Use Copy CSV instead.');
+};
+$('#copyBtn').onclick=async()=>{const data=csv();$('#csvOut').hidden=false;$('#csvOut').value=data;
+  try{await navigator.clipboard.writeText(data);toast('CSV copied')}catch(e){$('#csvOut').select();toast('Select the text below and copy it')}};
+
+/* ---------- mileage import ---------- */
+let imp=null;
+function parseCSV(t){
+  const rows=[];let row=[],f='',q=false;const semi=!t.includes(',');t=t.replace(/^﻿/,'');
+  for(let i=0;i<t.length;i++){const c=t[i];
+    if(q){if(c==='"'){if(t[i+1]==='"'){f+='"';i++}else q=false}else f+=c}
+    else if(c==='"')q=true;else if(c===','||c===';'&&semi){row.push(f);f=''}
+    else if(c==='\n'||c==='\r'){if(c==='\r'&&t[i+1]==='\n')i++;row.push(f);rows.push(row);row=[];f=''}
+    else f+=c}
+  if(f||row.length){row.push(f);rows.push(row)}
+  return rows.filter(r=>r.some(x=>x.trim()));
+}
+const MON={jan:1,feb:2,mar:3,apr:4,may:5,jun:6,jul:7,aug:8,sep:9,oct:10,nov:11,dec:12};
+function toDay(v){
+  v=String(v||'').trim();let m;const p=(y,mo,d)=>{y=+y;if(y<100)y+=2000;if(!(mo>=1&&mo<=12&&d>=1&&d<=31))return '';return y+'-'+String(mo).padStart(2,'0')+'-'+String(d).padStart(2,'0')};
+  if(m=v.match(/^(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})/))return p(m[1],+m[2],+m[3]);
+  if(m=v.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4})/))return p(m[3],+m[1],+m[2]);
+  if(m=v.match(/([A-Za-z]{3})[a-z]*\.?\s+(\d{1,2}),?\s+(\d{4})/))return p(m[3],MON[m[1].toLowerCase()],+m[2]);
+  if(m=v.match(/(\d{1,2})\s+([A-Za-z]{3})[a-z]*\.?,?\s+(\d{4})/))return p(m[3],MON[m[2].toLowerCase()],+m[1]);
+  return '';
+}
+function guess(h,tests,avoid){const i=h.findIndex(x=>tests.some(t=>t.test(x))&&!(avoid||[]).some(a=>a.test(x)));return i}
+function loadImport(text,name){
+  const rows=parseCSV(text);let hi=-1;
+  for(let i=0;i<Math.min(rows.length,25);i++){const h=rows[i].map(x=>x.toLowerCase());if(h.some(x=>/date|day|start/.test(x))&&h.some(x=>/mile|distance|\bmi\b|km/.test(x))){hi=i;break}}
+  if(hi<0)hi=0;
+  const head=rows[hi].map((x,i)=>x.trim()||'Column '+(i+1)),hl=head.map(x=>x.toLowerCase()),data=rows.slice(hi+1);
+  imp={name,head,data};
+  const opt=(sel,i,none)=>{$(sel).innerHTML=(none?'<option value="-1">None</option>':'')+head.map((h,j)=>`<option value="${j}"${j===i?' selected':''}>${esc(h)}</option>`).join('')};
+  opt('#cDate',Math.max(0,guess(hl,[/^date$/,/start.*date|date.*start/,/date/,/started|start time|^start$/])));
+  opt('#cMiles',Math.max(0,guess(hl,[/^miles$|^distance$/,/mile|distance|\bmi\b/],[/rate|value|deduct|reimb|\$|cost|amount|odometer|parking|toll/])));
+  opt('#cCat',guess(hl,[/classif/,/^category$|^type$|purpose|business|personal/],[/vehicle|note/]),true);
+  opt('#cDest',guess(hl,[/end.*(loc|addr|name)|destination|^to$|end address|^end$/,/to (loc|addr)/],[/time|date|odometer/]),true);
+  $('#impBox').hidden=false;buildImport();
+}
+function buildImport(){
+  if(!imp)return;const di=+$('#cDate').value,mi=+$('#cMiles').value,ci=+$('#cCat').value,ei=+$('#cDest').value;
+  const days=new Map();let skipped=0,personal=0,km=/km|kilomet/i.test(imp.head[mi]||'');
+  for(const r of imp.data){
+    const d=toDay(r[di]);let m=parseFloat(String(r[mi]??'').replace(/[^0-9.\-]/g,''));
+    if(!d||!(m>0)){skipped++;continue}
+    if(ci>=0){const c=String(r[ci]||'').toLowerCase();if(/personal|commut|medical|charit/.test(c)){personal++;continue}}
+    if(km)m*=0.621371;
+    const o=days.get(d)||{day:d,mi:0,trips:0,dest:[]};o.mi+=m;o.trips++;if(ei>=0&&r[ei]&&!o.dest.includes(r[ei].trim()))o.dest.push(r[ei].trim());days.set(d,o);
+  }
+  imp.days=[...days.values()].sort((a,b)=>b.day.localeCompare(a.day));
+  imp.days.forEach(o=>{o.gig=gigs.filter(g=>g.date===o.day).sort((a,b)=>String(a.start).localeCompare(String(b.start)))[0]||null});
+  $('#impInfo').textContent=`${imp.name}: ${imp.data.length} rows, ${imp.days.reduce((s,o)=>s+o.trips,0)} business trips on ${imp.days.length} days.`+(personal?` ${personal} personal trip${personal>1?'s':''} left out.`:'')+(skipped?` ${skipped} rows had no date or miles.`:'')+(km?' Converted from km.':'');
+  $('#impRows').innerHTML=imp.days.length?imp.days.map((o,i)=>`<tr><td><input type="checkbox" data-i="${i}"${o.gig?' checked':''} aria-label="Use ${esc(o.day)}"></td><td>${esc(fmtDate(o.day))} ${esc(o.day.slice(0,4))}<br><span class="note">${o.trips} trip${o.trips>1?'s':''}</span></td><td class="n">${esc(o.mi.toFixed(1))}</td><td>${o.gig?esc(o.gig.location||o.gig.venue||'Gig')+(o.gig?` <span class="note">(was ${esc(milesOf(o.gig).toFixed(1))} mi)</span>`:''):'<span class="note">No gig that day'+(o.dest.length?': '+esc(o.dest.slice(0,2).join(', ')):'')+'</span>'}</td></tr>`).join('')
+    :'<tr><td colspan="4" class="note">No business trips found. Check the column choices above.</td></tr>';
+}
+['#cDate','#cMiles','#cCat','#cDest'].forEach(s=>$(s).onchange=buildImport);
+$('#impFile').onchange=e=>{const file=e.target.files[0];if(!file)return;const r=new FileReader();r.onload=()=>loadImport(String(r.result),file.name);r.onerror=()=>toast('Could not read that file');r.readAsText(file);e.target.value=''};
+$('#impCancel').onclick=()=>{imp=null;$('#impBox').hidden=true};
+$('#impApply').onclick=async()=>{
+  if(!imp||!imp.days)return;const picks=[...document.querySelectorAll('#impRows input:checked')].map(x=>imp.days[+x.dataset.i]);
+  if(!picks.length){toast('Check at least one day');return}
+  const src='Imported from '+imp.name;let n=0;
+  for(const o of picks){
+    let g=o.gig?{...o.gig}:{id:'g'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),date:o.day,location:o.dest[0]||'Mileage only',type:'Mileage'};
+    Object.assign(g,{miles:o.mi.toFixed(1),round:false,odoStart:'',odoEnd:'',mileSrc:src,savedAt:new Date().toISOString()});
+    const i=gigs.findIndex(x=>x.id===g.id);if(i>=0)gigs[i]=g;else gigs.push(g);
+    try{await saveGig(g);n++}catch(err){toast('Stopped: could not save '+o.day);break}
+  }
+  imp=null;$('#impBox').hidden=true;render();toast(`Mileage applied to ${n} day${n===1?'':'s'}`);
+};
+
+/* ---------- rates ---------- */
+$('#rSave').onclick=async()=>{const y=parseInt($('#rYear').value),v=num($('#rVal').value);if(!(y>2000&&v>0&&v<5)){toast('Enter a year and a rate like 0.725');return}
+  rates[y]=v;render();try{await saveRates();toast('Rate saved')}catch(e){toast('Could not save rate')}};
+
+/* ---------- storage ---------- */
+const LS='gigLog.v1';
+let trips=[];
+function lsLoad(){try{const o=JSON.parse(localStorage.getItem(LS)||'{}');gigs=o.gigs||[];rates={...DEFAULT_RATES,...(o.rates||{})};trips=o.trips||[]}catch(e){}}
+function lsSave(){try{localStorage.setItem(LS,JSON.stringify({gigs,rates,trips,savedAt:new Date().toISOString()}))}catch(e){toast('Could not save: phone storage is full or blocked')}}
+async function saveGig(g){lsSave()}
+async function removeGig(id){lsSave()}
+async function saveRates(){lsSave()}
+
+async function saveFile(name,data,type){
+  const blob=new Blob([data],{type});
+  try{const file=new File([blob],name,{type});if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:name});return true}}catch(e){if(e&&e.name==='AbortError')return true}
+  try{const u=URL.createObjectURL(blob);const a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);return true}catch(e){return false}
+}
+$('#bkSave').onclick=async()=>{const ok=await saveFile(`gig-log-backup-${today()}.json`,JSON.stringify({app:'gig-log',version:1,gigs,rates,trips},null,1),'application/json');
+  if(ok){try{localStorage.setItem(LS+'.lastBackup',today())}catch(e){};showBk()}};
+$('#bkLoad').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const o=JSON.parse(String(r.result));if(!Array.isArray(o.gigs))throw 0;
+  const byId=new Map(gigs.map(g=>[g.id,g]));o.gigs.forEach(g=>{if(g&&g.id)byId.set(g.id,g)});gigs=[...byId.values()];rates={...rates,...(o.rates||{})};
+  lsSave();render();toast(`Restored ${o.gigs.length} gigs`)}catch(err){toast('That file is not a Gig Log backup')}};r.readAsText(f);e.target.value=''};
+function showBk(){let d='';try{d=localStorage.getItem(LS+'.lastBackup')||''}catch(e){}$('#bkNote').textContent=d?'Last backup: '+fmtDate(d)+' '+d.slice(0,4)+'.':'No backup saved yet.'}
+
+/* ---------- GPS drive tracker ---------- */
+const TK=LS+'.trip';let watch=null,trip=null,wake=null;
+function hav(a,b){const R=3958.8,r=x=>x*Math.PI/180,dl=r(b.lat-a.lat),dn=r(b.lon-a.lon);const h=Math.sin(dl/2)**2+Math.cos(r(a.lat))*Math.cos(r(b.lat))*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(h))}
+function tripSave(){try{trip?localStorage.setItem(TK,JSON.stringify(trip)):localStorage.removeItem(TK)}catch(e){}}
+function tripShow(){$('#tripMi').textContent=(trip?trip.mi:0).toFixed(1)+' mi';$('#tripBtn').textContent=trip?'Stop drive':'Start drive';
+  $('#tripState').textContent=trip?(watch!==null?'Tracking':'Paused, tap Resume'):'Not tracking';$('#tripState').className='note'+(trip?' live':'');
+  if(trip&&watch===null)$('#tripBtn').textContent='Resume';}
+function onPos(p){const c=p.coords;if(c.accuracy>65)return;const pt={lat:c.latitude,lon:c.longitude,t:p.timestamp};
+  if(trip.last){const d=hav(trip.last,pt);const secs=(pt.t-trip.last.t)/1000;if(d<0.01)return;if(secs>0&&d/secs*3600>120)return;trip.mi+=d}
+  trip.last=pt;tripSave();tripShow()}
+async function startWatch(){
+  if(!navigator.geolocation){toast('GPS is not available here');return}
+  watch=navigator.geolocation.watchPosition(onPos,err=>{toast(err.code===1?'Allow location for Gig Log in Settings to track drives':'GPS signal lost, still trying');if(err.code===1){navigator.geolocation.clearWatch(watch);watch=null;tripShow()}},{enableHighAccuracy:true,maximumAge:0,timeout:30000});
+  try{wake=await navigator.wakeLock.request('screen')}catch(e){}
+  tripShow()}
+function stopWatch(){if(watch!==null)navigator.geolocation.clearWatch(watch);watch=null;try{wake&&wake.release()}catch(e){}wake=null}
+$('#tripBtn').onclick=async()=>{
+  if(!trip){trip={date:today(),mi:0,last:null,started:Date.now()};tripSave();startWatch();return}
+  if(watch===null){startWatch();return}
+  stopWatch();const t=trip;trip=null;tripSave();
+  if(t.mi<0.05){tripShow();toast('Drive stopped. No distance recorded.');return}
+  const g=gigs.filter(x=>x.date===t.date).sort((a,b)=>String(a.start).localeCompare(String(b.start)))[0];
+  if(g){const cur=milesOf(g);Object.assign(g,{miles:(cur+t.mi).toFixed(1),round:false,odoStart:'',odoEnd:'',mileSrc:'GPS drive tracker'});lsSave();render();toast(`Added ${t.mi.toFixed(1)} mi to ${g.location||g.venue||'your gig'}`)}
+  else{trips.push({date:t.date,mi:+t.mi.toFixed(2)});lsSave();toast(`Saved ${t.mi.toFixed(1)} mi. It goes on the next gig you log for today.`)}
+  tripShow()};
+document.addEventListener('visibilitychange',async()=>{if(document.visibilityState==='visible'&&watch!==null&&!wake){try{wake=await navigator.wakeLock.request('screen')}catch(e){}}});
+
+lsLoad();
+try{const t=JSON.parse(localStorage.getItem(TK)||'null');if(t)trip=t}catch(e){}
+$('#status').textContent='Saved on this iPhone. Works offline.';
+try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
+render();showBk();tripShow();
+if(trip)$('#tripHelp').textContent='A drive was in progress. Tap Resume to keep tracking it. Miles while the app was closed are counted as a straight line, so they may come out a little low.';
+if(location.hash==='#new')openSheet();
+addEventListener('hashchange',()=>{if(location.hash==='#new'&&!sheet.open)openSheet()});
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>
