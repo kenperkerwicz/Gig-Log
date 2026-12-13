@@ -147,13 +147,13 @@ textarea.csv{font:13px/1.4 ui-monospace,monospace;min-height:120px}
 <h2>Backup</h2>
 <div class="card">
   <p style="margin-top:0">Your gigs are stored only on this iPhone. Save a backup now and then (to Files, iCloud Drive or email) so a lost phone doesn't lose your tax records.</p>
-  <div class="row"><button class="primary" id="bkSave" type="button">Save backup</button><label class="file" style="background:var(--card);color:var(--ink);border:1px solid var(--line)">Restore backup<input type="file" id="bkLoad" accept=".json,application/json"></label></div>
+  <div class="row"><button class="primary" id="bkSave" type="button">Save backup</button><label class="file" style="background:var(--card);color:var(--ink);border:1px solid var(--line)">Restore backup<input type="file" id="bkLoad" accept=".json,application/json"></label><button type="button" id="bkPasteBtn">Paste a backup</button></div>
   <p class="note" id="bkNote"></p>
-  <details id="pasteBox"><summary>Paste a backup</summary>
+  <div id="pasteBox" hidden>
     <p class="note">Moving gigs from the Claude version? Tap Copy all gigs there, then paste here.</p>
     <textarea class="csv" id="bkPaste" placeholder="Paste the copied gigs here" aria-label="Backup text"></textarea>
-    <div class="row" style="margin-top:8px"><button class="primary" type="button" id="bkImport">Import</button></div>
-  </details>
+    <div class="row" style="margin-top:8px"><button class="primary" type="button" id="bkImport">Import</button><button type="button" id="bkPasteCancel">Cancel</button></div>
+  </div>
 </div>
 
 <h2>Tax time</h2>
@@ -171,7 +171,7 @@ textarea.csv{font:13px/1.4 ui-monospace,monospace;min-height:120px}
     <p class="note" id="rList"></p>
   </details>
 </div>
-<p class="note">Parking and tolls for business trips are deductible on top of the standard mileage rate. All tips, cash included, count as self-employment income. This app keeps records; it is not tax advice.</p>
+<p class="note">Parking and tolls for business trips are deductible on top of the standard mileage rate. All tips, cash included, count as self-employment income. This app keeps records; it is not tax advice. App version 7.</p>
 </main>
 
 <dialog id="sheet" aria-labelledby="sheetTitle">
@@ -446,7 +446,9 @@ function importBackup(text){
   gigs=[...byId.values()];if(o.rates&&typeof o.rates==='object')for(const k in o.rates){const v=num(o.rates[k]);if(v>0&&v<5)rates[k]=v}
   lsSave();render();checkBkDue();toast(`Imported ${added} new gig${added===1?'':'s'}`+(updated?`, updated ${updated}`:''));return true}
 $('#bkLoad').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>importBackup(r.result);r.readAsText(f);e.target.value=''};
-$('#bkImport').onclick=()=>{if(importBackup($('#bkPaste').value)){$('#bkPaste').value='';$('#pasteBox').open=false}};
+$('#bkImport').onclick=()=>{if(importBackup($('#bkPaste').value)){$('#bkPaste').value='';$('#pasteBox').hidden=true}};
+$('#bkPasteBtn').onclick=()=>{$('#pasteBox').hidden=false;$('#bkPaste').focus()};
+$('#bkPasteCancel').onclick=()=>{$('#bkPaste').value='';$('#pasteBox').hidden=true};
 function showBk(){let d='';try{d=localStorage.getItem(LS+'.lastBackup')||''}catch(e){}$('#bkNote').textContent=d?'Last backup: '+fmtDate(d)+' '+d.slice(0,4)+'.':'No backup saved yet.'}
 
 /* ---------- GPS drive tracker ---------- */
@@ -484,7 +486,9 @@ render();showBk();tripShow();checkBkDue();
 if(trip)$('#tripHelp').textContent='A drive was in progress. Tap Resume to keep tracking it. Miles while the app was closed are counted as a straight line, so they may come out a little low.';
 if(location.hash==='#new')openSheet();
 addEventListener('hashchange',()=>{if(location.hash==='#new'&&!sheet.open)openSheet()});
-if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+if('serviceWorker' in navigator){const hadSW=!!navigator.serviceWorker.controller;let reloaded=false;
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadSW&&!reloaded){reloaded=true;location.reload()}});
+  navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{})}
 }
 </script>
 </body>

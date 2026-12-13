@@ -1,5 +1,5 @@
 // Gig Log offline cache. Bump VERSION when any file changes.
-const VERSION = 'gig-log-v6';
+const VERSION = 'gig-log-v7';
 const FILES = ['./', './index.html', './manifest.webmanifest', './icon-180.png', './icon-192.png', './icon-512.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
@@ -18,7 +18,7 @@ self.addEventListener('fetch', e => {
     }).catch(() => hit)));
     return;
   }
-  e.respondWith(fetch(req).then(res => {
+  e.respondWith(fetch(req, { cache: 'no-cache' }).then(res => {
     const copy = res.clone(); caches.open(VERSION).then(c => c.put(req, copy)); return res;
   }).catch(() => caches.match(req).then(hit => hit || caches.match('./index.html'))));
 });
