@@ -87,6 +87,12 @@ label.chk input{width:22px;min-height:22px;height:22px;accent-color:var(--acc)}
 details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:500}
 textarea.csv{font:13px/1.4 ui-monospace,monospace;min-height:120px}
 @media(prefers-reduced-motion:no-preference){.read b{transition:color .3s}}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;flex:none}
+.seg button{border:0;border-radius:0;min-height:40px;background:var(--card)}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.mon{display:flex;justify-content:space-between;gap:10px;margin:14px 2px 2px;font-size:14px;font-weight:600}
+.mon span{color:var(--mute);font-weight:500;white-space:nowrap}
+.histlink{display:block;text-align:center;margin-top:10px;min-height:44px;line-height:44px;color:var(--ink);font-weight:500}
 </style>
 </head>
 <body>
@@ -114,16 +120,19 @@ textarea.csv{font:13px/1.4 ui-monospace,monospace;min-height:120px}
 <p class="note" id="rateNote"></p>
 
 <button class="primary cta" id="newBtn" type="button">Log a gig</button>
+<a class="histlink" href="#history">See gig history</a>
 <div class="card trip" id="tripCard">
   <div><span class="note" style="margin:0">GPS drive tracker</span><br><b id="tripMi">0.0 mi</b> <span class="note" id="tripState">Not tracking</span></div>
   <button type="button" id="tripBtn" class="primary">Start drive</button>
   <p class="note" style="grid-column:1/-1;margin:0" id="tripHelp">Tap Start when you leave and Stop when you arrive. Keep Gig Log open on screen while you drive: iPhone pauses GPS when the app is closed or the screen locks. The miles go onto that day's gig.</p>
 </div>
 
-<h2>Gigs</h2>
+<h2 id="history">Gig history</h2>
 <div class="row" style="margin-bottom:10px">
+  <div class="seg" role="group" aria-label="Which gigs"><button type="button" id="hYear" aria-pressed="false">Tax year</button><button type="button" id="hAll" aria-pressed="true">All gigs</button></div>
   <input class="search" id="q" type="search" placeholder="Search location or gig type" aria-label="Search gigs">
 </div>
+<p class="note" id="histNote" style="margin-top:0"></p>
 <div class="list" id="list"></div>
 
 <h2>Import mileage</h2>
@@ -171,7 +180,7 @@ textarea.csv{font:13px/1.4 ui-monospace,monospace;min-height:120px}
     <p class="note" id="rList"></p>
   </details>
 </div>
-<p class="note">Parking and tolls for business trips are deductible on top of the standard mileage rate. All tips, cash included, count as self-employment income. This app keeps records; it is not tax advice. App version 7.</p>
+<p class="note">Parking and tolls for business trips are deductible on top of the standard mileage rate. All tips, cash included, count as self-employment income. This app keeps records; it is not tax advice. App version 8.</p>
 </main>
 
 <dialog id="sheet" aria-labelledby="sheetTitle">
@@ -217,7 +226,7 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const fmtDate=s=>{const [y,m,d]=String(s).split('-').map(Number);if(!y)return s;return new Date(y,m-1,d).toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'})};
 
-let gigs=[],rates={...DEFAULT_RATES},editing=null,lastDeleted=null,local=false;
+let histAll=true,gigs=[],rates={...DEFAULT_RATES},editing=null,lastDeleted=null,local=false;
 const yearSel=$('#year');
 
 function rateFor(y){return rates[y]??rates[Math.max(...Object.keys(rates).map(Number).filter(k=>k<=y))]??0.725}
@@ -252,12 +261,18 @@ function render(){
   $('#tExp').textContent=money(T.exp);$('#tNet').textContent=money(T.pay+T.tips-T.ded-T.exp);
   const y=Number(yearSel.value);$('#rateNote').textContent=`${ys.length} gig${ys.length===1?'':'s'} in ${y}. Mileage at ${(rateFor(y)*100).toFixed(1)}¢ a mile${rates[y]==null?' (no '+y+' rate saved yet, using the latest one)':''}.`;
   const q=$('#q').value.trim().toLowerCase();
-  const shown=ys.filter(g=>(!q||[g.location,g.venue,g.type].join(' ').toLowerCase().includes(q)));
-  $('#list').innerHTML=shown.length?shown.map(g=>{const c=calc(g);return `<button type="button" class="gig" data-id="${esc(g.id)}">
+  const base=histAll?[...gigs].sort((a,b)=>(b.date+(b.start||'')).localeCompare(a.date+(a.start||''))):ys;
+  const shown=base.filter(g=>(!q||[g.location,g.venue,g.type].join(' ').toLowerCase().includes(q)));
+  $('#hAll').setAttribute('aria-pressed',histAll);$('#hYear').setAttribute('aria-pressed',!histAll);
+  {let inc=0;shown.forEach(g=>inc+=calc(g).income);$('#histNote').textContent=shown.length?`${shown.length} gig${shown.length===1?'':'s'}${histAll?' in total':' in '+yearSel.value}${q?' matching your search':''}, ${money(inc)} earned.`:''}
+  const monthOf=g=>String(g.date).slice(0,7);const mTot={};shown.forEach(g=>{const m=monthOf(g);mTot[m]=mTot[m]||{n:0,inc:0};mTot[m].n++;mTot[m].inc+=calc(g).income});
+  const mName=m=>{const [y,mo]=m.split('-').map(Number);return y?new Date(y,mo-1,1).toLocaleDateString('en-US',{month:'long',year:'numeric'}):m};
+  let lastM='';
+  $('#list').innerHTML=shown.length?shown.map(g=>{const c=calc(g);const m=monthOf(g);const head=m!==lastM?`<div class="mon">${esc(mName(m))}<span>${mTot[m].n} gig${mTot[m].n===1?'':'s'} · ${esc(money(mTot[m].inc))}</span></div>`:'';lastM=m;return head+`<button type="button" class="gig" data-id="${esc(g.id)}">
     <span class="t">${esc(g.location||g.venue||'Untitled gig')}</span><span class="amt">${money(c.income)}</span>
-    <span class="m">${esc(fmtDate(g.date))}${g.type?' · '+esc(g.type):''}${c.mi?' · '+esc(c.mi.toFixed(1))+' mi':''}</span>
+    <span class="m">${esc(fmtDate(g.date))}${histAll&&String(g.date).slice(0,4)!==String(new Date().getFullYear())?' '+esc(String(g.date).slice(0,4)):''}${g.type?' · '+esc(g.type):''}${c.mi?' · '+esc(c.mi.toFixed(1))+' mi':''}</span>
     <span class="m" style="text-align:right">${num(g.parking)?'Parking '+esc(money(num(g.parking))):''}</span></button>`}).join('')
-    :`<div class="empty">${ys.length?'No gigs match.':'No gigs logged for '+esc(yearSel.value)+' yet. Tap “Log a gig” after your next one.'}</div>`;
+    :`<div class="empty">${base.length?'No gigs match.':histAll?'No gigs logged yet. Tap “Log a gig” after your next one.':'No gigs logged for '+esc(yearSel.value)+' yet. Tap “Log a gig” after your next one.'}</div>`;
   $('#venues').innerHTML=topLocs().map(v=>`<option value="${esc(v)}">`).join('');
   $('#rList').textContent='Saved: '+Object.keys(rates).sort().map(k=>k+' = '+(rates[k]*100).toFixed(1)+'¢').join(', ');
 }
@@ -322,7 +337,7 @@ $('#delYes').onclick=async()=>{
 $('#undoBtn').onclick=async()=>{if(!lastDeleted)return;const g=lastDeleted;lastDeleted=null;gigs.push(g);render();await saveGig(g);toast('Restored')};
 $('#list').addEventListener('click',e=>{const b=e.target.closest('.gig');if(b)openSheet(gigs.find(g=>g.id===b.dataset.id))});
 $('#newBtn').onclick=()=>openSheet();
-yearSel.onchange=render;$('#q').oninput=render;
+yearSel.onchange=render;$('#q').oninput=render;$('#hAll').onclick=()=>{histAll=true;render()};$('#hYear').onclick=()=>{histAll=false;render()};
 
 let tt;function toast(m,undo){const host=sheet.open?sheet:document.body;if($('#toast').parentNode!==host)host.appendChild($('#toast'));$('#toastMsg').textContent=m;$('#undoBtn').hidden=!undo;$('#toast').style.display='flex';clearTimeout(tt);tt=setTimeout(()=>$('#toast').style.display='none',undo?6000:2500)}
 
