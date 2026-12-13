@@ -299,7 +299,7 @@ function fillFromLast(){
 }
 f.location.addEventListener('change',fillFromLast);
 f.addEventListener('submit',async e=>{
-  e.preventDefault();if(!f.location.value.trim()){toast('Add a location for this gig');(locSel.hidden||!f.location.hidden?f.location:locSel).focus();return}const old=gigs.find(x=>x.id===editing);const g={...(old||{}),...formData()};if(old&&old.mileSrc&&(g.miles!==old.miles||g.round!==old.round||g.odoStart!==old.odoStart||g.odoEnd!==old.odoEnd))delete g.mileSrc;g.id=editing||('g'+Date.now().toString(36)+Math.random().toString(36).slice(2,6));
+  e.preventDefault();const old=gigs.find(x=>x.id===editing);const g={...(old||{}),...formData()};if(old&&old.mileSrc&&(g.miles!==old.miles||g.round!==old.round||g.odoStart!==old.odoStart||g.odoEnd!==old.odoEnd))delete g.mileSrc;g.id=editing||('g'+Date.now().toString(36)+Math.random().toString(36).slice(2,6));
   g.savedAt=new Date().toISOString();
   if(!old){const pend=trips.filter(t=>t.date===g.date);if(pend.length&&Math.abs(num(g.miles)-pend.reduce((s,t)=>s+t.mi,0))<0.06&&!g.round){g.mileSrc='GPS drive tracker';trips=trips.filter(t=>t.date!==g.date)}}
   const i=gigs.findIndex(x=>x.id===g.id);if(i>=0)gigs[i]=g;else gigs.push(g);
@@ -319,7 +319,7 @@ $('#list').addEventListener('click',e=>{const b=e.target.closest('.gig');if(b)op
 $('#newBtn').onclick=()=>openSheet();
 yearSel.onchange=render;$('#q').oninput=render;
 
-let tt;function toast(m,undo){$('#toastMsg').textContent=m;$('#undoBtn').hidden=!undo;$('#toast').style.display='flex';clearTimeout(tt);tt=setTimeout(()=>$('#toast').style.display='none',undo?6000:2500)}
+let tt;function toast(m,undo){const host=sheet.open?sheet:document.body;if($('#toast').parentNode!==host)host.appendChild($('#toast'));$('#toastMsg').textContent=m;$('#undoBtn').hidden=!undo;$('#toast').style.display='flex';clearTimeout(tt);tt=setTimeout(()=>$('#toast').style.display='none',undo?6000:2500)}
 
 /* ---------- CSV ---------- */
 const COLS=[['Date',g=>g.date],['Location',g=>g.location||g.venue||''],['Gig type',g=>g.type],
